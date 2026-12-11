@@ -154,6 +154,9 @@ def test_app_healthz_and_401(tmp_path):
         m = c.get("/.well-known/oauth-protected-resource/mcp")
         assert m.status_code == 200
         assert m.json()["authorization_servers"][0].rstrip("/") == "https://sso.example.com/realms/example"
+        # Without scopes_supported Claude requests every scope Keycloak advertises and
+        # Keycloak rejects the login ("Invalid scopes"); advertise only what the client has.
+        assert sorted(m.json()["scopes_supported"]) == ["email", "profile"]
 
 
 async def test_tool_errors_are_reported_with_reason():

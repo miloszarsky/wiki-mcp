@@ -56,6 +56,9 @@ def build_app(cfg: Config):
         auth=AuthSettings(
             issuer_url=cfg.issuer,
             resource_server_url=cfg.resource,
+            # Advertised as scopes_supported: without it Claude asks for every scope the realm
+            # offers and Keycloak rejects the login. Both user and aiagent tokens carry these.
+            required_scopes=["profile", "email"],
             validate_token_resource=False,  # KeycloakVerifier checks `aud` itself
         ),
     )
