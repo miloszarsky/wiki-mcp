@@ -20,7 +20,7 @@ MCP_UID=${MCP_UID:-10001}
 sudo docker exec -u 1000:1000 -e WU="$WIKI_USER" "$CONTAINER" php -r '
 define("DOKU_INC","/app/www/public/"); define("NOSESSION",1);
 require DOKU_INC."inc/init.php";
-global $auth;
+global $auth, $conf; $auth = plugin_load("auth", $conf["authtype"]);
 if (!$auth->getUserData(getenv("WU"))) { fwrite(STDERR, "no such DokuWiki user\n"); exit(1); }' >/dev/null
 
 # 2. token (existing one is reused)

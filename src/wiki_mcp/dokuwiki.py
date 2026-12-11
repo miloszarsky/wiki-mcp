@@ -28,11 +28,17 @@ class DokuWiki:
         else:
             async with httpx.AsyncClient(timeout=30) as client:
                 resp = await client.post(self.url, json=payload, headers=headers)
-        resp.raise_for_status()
-        data = resp.json()
-        err = data.get("error")
+        try:
+            data = resp.json()
+        except ValueError:
+            data = None
+        # DokuWiki answers API errors with HTTP 4xx and a JSON-RPC error body.
+        err = data.get("error") if isinstance(data, dict) else None
         if err:
             raise DokuWikiError(int(err.get("code", 0)), str(err.get("message", "")))
+        resp.raise_for_status()
+        if not isinstance(data, dict):
+            raise DokuWikiError(0, "unexpected non-JSON response from DokuWiki")
         return data.get("result")
 
     async def search(self, query: str) -> list[dict]:

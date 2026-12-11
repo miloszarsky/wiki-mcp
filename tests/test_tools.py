@@ -154,3 +154,22 @@ def test_app_healthz_and_401(tmp_path):
         m = c.get("/.well-known/oauth-protected-resource/mcp")
         assert m.status_code == 200
         assert m.json()["authorization_servers"][0].rstrip("/") == "https://sso.example.com/realms/example"
+
+
+async def test_tool_errors_are_reported_with_reason():
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from wiki_mcp.server import user_errors
+
+    async def guard():
+        raise GuardError("Page 'start' is not writable via MCP")
+
+    async def missing():
+        raise NotProvisioned("x@y")
+
+    async def dw():
+        raise DokuWikiError(133, "The page is currently locked")
+
+    for fn, needle in [(guard, "not writable"), (missing, "x@y"), (dw, "locked")]:
+        with pytest.raises(ToolError, match=needle):
+            await user_errors(fn())

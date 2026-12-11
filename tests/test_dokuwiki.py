@@ -35,3 +35,19 @@ async def test_get_page_returns_text():
     route = respx.post(URL).mock(return_value=httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": "# A\n"}))
     assert await DokuWiki("http://wiki.test", "T").get_page("navody:a") == "# A\n"
     assert json.loads(route.calls.last.request.content)["params"] == {"page": "navody:a", "rev": 0}
+
+
+@respx.mock
+async def test_error_with_http_400_raises_dokuwiki_error():
+    # DokuWiki answers API errors (e.g. page does not exist) with HTTP 400 + JSON-RPC error body.
+    respx.post(URL).mock(return_value=httpx.Response(400, json={"jsonrpc": "2.0", "id": 1, "error": {"code": 121, "message": "The requested page does not exist"}}))
+    with pytest.raises(DokuWikiError) as e:
+        await DokuWiki("http://wiki.test", "T").get_page_info("poznamky:x")
+    assert e.value.code == 121
+
+
+@respx.mock
+async def test_http_error_without_jsonrpc_body_raises_http_error():
+    respx.post(URL).mock(return_value=httpx.Response(502, text="Bad Gateway"))
+    with pytest.raises(httpx.HTTPStatusError):
+        await DokuWiki("http://wiki.test", "T").get_page("x")
