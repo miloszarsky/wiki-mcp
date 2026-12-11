@@ -1,0 +1,25 @@
+[project]
+name = "wiki-mcp"
+version = "0.1.0"
+description = "MCP server for DokuWiki with Keycloak (OIDC) authentication"
+requires-python = ">=3.12"
+dependencies = [
+  "mcp>=2.3,<3",
+  "pyjwt[crypto]>=2.10",
+  "httpx>=0.28",
+  "uvicorn>=0.30",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-asyncio>=0.24", "respx>=0.22"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
