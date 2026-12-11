@@ -1,0 +1,114 @@
+"""MCP server app: Streamable HTTP at /mcp, OAuth resource server backed by Keycloak."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from mcp.server.auth.middleware.auth_context import get_access_token
+from mcp.server.auth.settings import AuthSettings
+from mcp.server.mcpserver import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
+from starlette.requests import Request
+from starlette.responses import PlainTextResponse
+
+from .auth import KeycloakVerifier, UserMap
+from .config import Config
+from .tools import WikiTools
+
+log = logging.getLogger("wiki_mcp")
+
+INSTRUCTIONS = """\
+Osobní DokuWiki (wiki.example.com) s postupy a poznámkami. Pravidla:
+- Struktura: navody:<technologie>:<tema> (obecné postupy), projekty:<projekt>:<tema> (specifické
+  pro zákazníka), poznamky:todo (úkoly) a poznamky:<tema> (rozpracované věci; po dokončení přesunout
+  do navody/projekty).
+- Syntaxe Markdown (md+dw). První řádek stránky je nadpis '# Název', pak jednou větou k čemu,
+  pak kroky s příkazy v blocích kódu.
+- NIKDY neukládej hesla, tokeny ani klíče. Použij zástupné hodnoty <HESLO>, <TOKEN>, <…>.
+- Před úpravou existující stránky ji přečti (read_page) a při ukládání pošli base_rev,
+  ať nepřepíšeš cizí změnu. Raději doplň (append_to_page) než přepisuj.
+- Krátké úkoly přidávej přes add_todo, průběžné poznámky k rozpracované věci přes add_note.
+- Zapisovat lze jen do navody:, projekty:, poznamky:. Mazání není podporováno.
+"""
+
+
+def build_app(cfg: Config):
+    users = UserMap.load(cfg.users_file)
+    tools = WikiTools(cfg, users)
+    server = MCPServer(
+        name="wiki-mcp",
+        instructions=INSTRUCTIONS,
+        token_verifier=KeycloakVerifier(cfg.issuer, cfg.resource, cfg.required_group),
+        auth=AuthSettings(
+            issuer_url=cfg.issuer,
+            resource_server_url=cfg.resource,
+            validate_token_resource=False,  # KeycloakVerifier checks `aud` itself
+        ),
+    )
+
+    def claims() -> dict[str, Any]:
+        token = get_access_token()
+        if token is None or not token.claims:
+            raise PermissionError("not authenticated")
+        return token.claims
+
+    @server.tool()
+    async def search(query: str, namespace: str | None = None) -> list[dict]:
+        """Fulltextové hledání ve wiki. Volitelně omezit na sekci (např. 'navody:kubernetes')."""
+        return await tools.search(claims(), query, namespace)
+
+    @server.tool()
+    async def list_pages(namespace: str) -> list[dict]:
+        """Seznam stránek v sekci (např. 'navody', 'projekty:acme', 'poznamky')."""
+        return await tools.list_pages(claims(), namespace)
+
+    @server.tool()
+    async def read_page(id: str, rev: int = 0) -> dict:
+        """Obsah stránky (Markdown) a její aktuální revize (předej ji jako base_rev při ukládání)."""
+        return await tools.read_page(claims(), id, rev)
+
+    @server.tool()
+    async def save_page(id: str, text: str, summary: str, base_rev: int | None = None) -> dict:
+        """Vytvoří nebo přepíše stránku. U existující stránky pošli base_rev z read_page."""
+        return await tools.save_page(claims(), id, text, summary, base_rev)
+
+    @server.tool()
+    async def append_to_page(id: str, text: str, summary: str) -> dict:
+        """Připojí text na konec stránky (založí ji, pokud neexistuje)."""
+        return await tools.append_to_page(claims(), id, text, summary)
+
+    @server.tool()
+    async def recent_changes(since_days: int = 7) -> list[dict]:
+        """Poslední změny ve wiki za zadaný počet dní."""
+        return await tools.recent_changes(claims(), since_days)
+
+    @server.tool()
+    async def page_history(id: str) -> list[dict]:
+        """Historie revizí stránky."""
+        return await tools.page_history(claims(), id)
+
+    @server.tool()
+    async def add_todo(text: str, project: str | None = None) -> dict:
+        """Přidá úkol do poznamky:todo (volitelně s odkazem na projekt)."""
+        return await tools.add_todo(claims(), text, project)
+
+    @server.tool()
+    async def add_note(topic: str, text: str) -> dict:
+        """Přidá datovaný záznam na stránku poznamky:<topic> (založí ji, pokud neexistuje)."""
+        return await tools.add_note(claims(), topic, text)
+
+    @server.custom_route("/healthz", methods=["GET"])
+    async def healthz(_: Request) -> PlainTextResponse:
+        return PlainTextResponse("ok")
+
+    return server.streamable_http_app(
+        streamable_http_path="/mcp",
+        stateless_http=True,
+        json_response=True,
+        transport_security=TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=cfg.allowed_hosts,
+            allowed_origins=[cfg.public_url, "https://claude.ai"],
+        ),
+    )
