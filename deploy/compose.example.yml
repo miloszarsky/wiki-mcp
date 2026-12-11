@@ -1,0 +1,22 @@
+services:
+  wiki-mcp:
+    image: ghcr.io/miloszarsky/wiki-mcp:0.1.0
+    container_name: wiki-mcp
+    restart: unless-stopped
+    networks: [local]
+    volumes:
+      - ./wiki-mcp/users.json:/run/secrets/users.json:ro
+    environment:
+      - WIKI_URL=http://dokuwiki:80
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.http.routers.wiki-mcp.rule=Host(`wiki.example.com`) && (PathPrefix(`/mcp`) || PathPrefix(`/.well-known/oauth-protected-resource`))'
+      - 'traefik.http.routers.wiki-mcp.priority=100'
+      - 'traefik.http.routers.wiki-mcp.entrypoints=https'
+      - 'traefik.http.routers.wiki-mcp.tls=true'
+      - 'traefik.http.routers.wiki-mcp.tls.certresolver=letsencrypt'
+      - 'traefik.http.routers.wiki-mcp.middlewares=ratelimit@file,geoblock@file,crowdsec-bouncer@file'
+      - 'traefik.http.services.wiki-mcp.loadbalancer.server.port=8000'
+networks:
+  local:
+    external: true
