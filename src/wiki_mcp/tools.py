@@ -103,14 +103,16 @@ class WikiTools:
         return {"id": page, "rev": await self._revision(dw, page)}
 
     async def add_todo(self, claims, text: str, project: str | None = None) -> dict:
-        line = text.strip().replace("\n", " ")
+        line = re.sub(r"</?todo\b[^>]*>", "", text.strip().replace("\n", " ")).strip()
         check_text(line)
+        # DokuWiki todo plugin: a clickable checkbox; links are not rendered inside the tag.
+        entry = f"- <todo start:{time.strftime('%Y-%m-%d')}>{line}</todo>"
         if project:
-            line += f" → [[projekty:{slug(project)}:start]]"
-        entry = f"- [ ] {time.strftime('%Y-%m-%d')} {line}\n"
+            entry += f" → [[projekty:{slug(project)}:start]]"
+        entry += "\n"
         dw = self._dw(claims)
         if await self._revision(dw, TODO_PAGE) is None:
-            entry = "# TODO\n\nRozpracované úkoly. Hotové označit `- [x]` nebo smazat.\n\n" + entry
+            entry = "# TODO\n\nRozpracované úkoly. Hotové stačí zaškrtnout.\n\n" + entry
         await dw.append_page(TODO_PAGE, entry, summary(f"todo: {line[:80]}"))
         return {"id": TODO_PAGE, "added": entry.strip().splitlines()[-1]}
 

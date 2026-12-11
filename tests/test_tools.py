@@ -108,7 +108,8 @@ async def test_add_todo_format(env):
     page, text, summ = wiki.saves[-1]
     assert page == "poznamky:todo"
     day = time.strftime("%Y-%m-%d")
-    assert text.endswith(f"- [ ] {day} dokoncit MCP → [[projekty:acme:start]]\n")
+    # DokuWiki todo plugin: clickable checkbox; links are not rendered inside the tag
+    assert text.endswith(f"- <todo start:{day}>dokoncit MCP</todo> → [[projekty:acme:start]]\n")
     assert summ.startswith("[mcp] ")
 
 
@@ -176,3 +177,11 @@ async def test_tool_errors_are_reported_with_reason():
     for fn, needle in [(guard, "not writable"), (missing, "x@y"), (dw, "locked")]:
         with pytest.raises(ToolError, match=needle):
             await user_errors(fn())
+
+
+async def test_add_todo_cannot_close_the_tag_early(env):
+    tools, wiki = env
+    await tools.add_todo(CLAIMS, "a </todo> b <todo #>c")
+    line = wiki.saves[-1][1].strip().splitlines()[-1]
+    assert line.count("<todo") == 1 and line.count("</todo>") == 1
+    assert line.endswith("</todo>")
