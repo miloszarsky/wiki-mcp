@@ -35,14 +35,14 @@ that look like secrets are refused; edit summaries get an `[mcp]` prefix. No del
 
 | Variable | Default |
 |---|---|
+| `PUBLIC_URL` | **required**, e.g. `https://wiki.example.com` |
+| `ISSUER` | **required**, e.g. `https://sso.example.com/realms/example` |
+| `RESOURCE` | `<PUBLIC_URL>/mcp` |
+| `ALLOWED_HOSTS` | `<host of PUBLIC_URL>,wiki-mcp:8000,localhost:8000` |
 | `WIKI_URL` | `http://dokuwiki:80` |
-| `PUBLIC_URL` | `https://wiki.example.com` |
-| `ISSUER` | `https://sso.example.com/realms/example` |
-| `RESOURCE` | `https://wiki.example.com/mcp` |
 | `REQUIRED_GROUP` | `wiki-mcp` |
 | `USERS_FILE` | `/run/secrets/users.json` |
 | `WRITE_NAMESPACES` | `navody,projekty,poznamky` |
-| `ALLOWED_HOSTS` | `wiki.example.com,wiki-mcp:8000,localhost:8000` |
 
 DokuWiki needs `$conf['remote'] = 1`. See [`deploy/compose.example.yml`](deploy/compose.example.yml).
 

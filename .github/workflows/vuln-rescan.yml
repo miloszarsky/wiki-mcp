@@ -63,7 +63,7 @@ jobs:
           }
 
           # Machine-readable result as a job annotation (read by the GitHub
-          # exporter on monitoring-host for Grafana): "<stage>/<image>=<count> ...".
+          # exporter for Grafana): "<stage>/<image>=<count> ...".
           result=""
           report() { echo "::notice title=vuln-rescan-result::${result# }"; }
 

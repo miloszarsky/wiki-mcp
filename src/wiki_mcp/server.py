@@ -24,7 +24,7 @@ log = logging.getLogger("wiki_mcp")
 T = TypeVar("T")
 
 INSTRUCTIONS = """\
-Osobní DokuWiki (wiki.example.com) s postupy a poznámkami. Pravidla:
+DokuWiki s postupy a poznámkami. Pravidla:
 - Struktura: navody:<technologie>:<tema> (obecné postupy), projekty:<projekt>:<tema> (specifické
   pro zákazníka), poznamky:todo (úkoly) a poznamky:<tema> (rozpracované věci; po dokončení přesunout
   do navody/projekty).
@@ -76,7 +76,7 @@ def build_app(cfg: Config):
 
     @server.tool()
     async def list_pages(namespace: str) -> list[dict]:
-        """Seznam stránek v sekci (např. 'navody', 'projekty:acme', 'poznamky')."""
+        """Seznam stránek v sekci (např. 'navody', 'projekty:<projekt>', 'poznamky')."""
         return await user_errors(tools.list_pages(claims(), namespace))
 
     @server.tool()

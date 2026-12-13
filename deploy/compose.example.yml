@@ -1,6 +1,6 @@
 services:
   wiki-mcp:
-    image: ghcr.io/miloszarsky/wiki-mcp:0.1.0
+    image: ghcr.io/miloszarsky/wiki-mcp:0.1.4
     container_name: wiki-mcp
     restart: unless-stopped
     networks: [local]
@@ -8,6 +8,8 @@ services:
       - ./wiki-mcp/users.json:/run/secrets/users.json:ro
     environment:
       - WIKI_URL=http://dokuwiki:80
+      - PUBLIC_URL=https://wiki.example.com
+      - ISSUER=https://sso.example.com/realms/example
     labels:
       - 'traefik.enable=true'
       - 'traefik.http.routers.wiki-mcp.rule=Host(`wiki.example.com`) && (PathPrefix(`/mcp`) || PathPrefix(`/.well-known/oauth-protected-resource`))'
